@@ -241,7 +241,7 @@ rec.onspeechend = () => dbg("④ 말소리 끝");
   rec.onspeechend = () => dbg("④ 말소리 끝");
 
   rec.onresult = (e) => {
-    document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
+   document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       ...기존 내용 그대로...
     }
