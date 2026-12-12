@@ -70,7 +70,10 @@ let phaseUntil = 0;
 let msgUntil = 0;
 let lockUntil = 0;
 const results = [];
-
+let interimTimer = null;
+let lastInterim = null;
+let skipNextFinal = false;
+const FINALIZE_MS = 1300;   // 중간 결과가 이 시간 동안 안 바뀌면 말을 마친 것으로 봄
 // ---------------- 시작 ----------------
 async function start() {
   $("startBtn").disabled = true;
