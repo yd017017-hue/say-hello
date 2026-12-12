@@ -226,35 +226,26 @@ rec.onspeechstart = () => dbg("③ 말소리 감지");
 rec.onspeechend = () => dbg("④ 말소리 끝");
   rec = new SR();
   rec.lang = "ko-KR";
+  function setupRecognition() {
+  rec = new SR();
+  rec.lang = "ko-KR";
   rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
+  // ↓ 디버그 코드는 여기 (rec가 만들어진 다음)
+  const dbg = (m) => { document.getElementById("statusText").textContent = m; };
+  rec.onstart = () => dbg("① 인식 시작됨");
+  rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
+  rec.onspeechstart = () => dbg("③ 말소리 감지");
+  rec.onspeechend = () => dbg("④ 말소리 끝");
+
   rec.onresult = (e) => {
-  document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
+    document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
     for (let i = e.resultIndex; i < e.results.length; i++) {
-    const r = e.results[i];
-    const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
-    if (r.isFinal) {
-      clearTimeout(interimTimer);
-      lastInterim = null;
-      if (skipNextFinal) { skipNextFinal = false; continue; }  // 이미 판정한 말
-      onHeard(alts);
-    } else if (phase === "active") {
-      skipNextFinal = false;
-      showHeard(alts[0], similarity(alts[0], cfg.phrase), null, null, true);
-      lastInterim = alts;
-      clearTimeout(interimTimer);
-      interimTimer = setTimeout(() => {
-        if (!lastInterim) return;
-        const a = lastInterim;
-        lastInterim = null;
-        skipNextFinal = true;
-        onHeard(a);
-      }, FINALIZE_MS);
+      ...기존 내용 그대로...
     }
-  }
-};
+  };
 
   rec.onerror = (e) => {
     if (e.error === "no-speech" || e.error === "aborted") return;
