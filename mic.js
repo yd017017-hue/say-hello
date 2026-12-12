@@ -231,7 +231,8 @@ rec.onspeechend = () => dbg("④ 말소리 끝");
   rec.maxAlternatives = 3;
 
   rec.onresult = (e) => {
-  for (let i = e.resultIndex; i < e.results.length; i++) {
+  document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
     const r = e.results[i];
     const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
     if (r.isFinal) {
