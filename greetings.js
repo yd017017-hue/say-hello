@@ -38,7 +38,7 @@ export const GREETINGS = [
     name: "안녕하세요",
     guide: "또박또박 '안녕하세요' 하세요",
     phrase: "안녕하세요",
-    match: 0.8,
+    match: 0.6,
     volume: 0.4,
     smile: 0.4,
     reps: 3,
@@ -47,7 +47,7 @@ export const GREETINGS = [
     name: "감사합니다",
     guide: "고마운 마음을 담아 말해요",
     phrase: "감사합니다",
-    match: 0.8,
+    match: 0.6,
     volume: 0.4,
     smile: 0.4,
     reps: 3,
@@ -56,7 +56,7 @@ export const GREETINGS = [
     name: "안녕히 계세요",
     guide: "헤어질 때 인사를 해요",
     phrase: "안녕히 계세요",
-    match: 0.9,           // 0.8이면 "안녕히 가세요"도 성공으로 셉니다
+    match: 0.6,           // 0.8이면 "안녕히 가세요"도 성공으로 셉니다
     volume: 0.4,
     smile: 0.4,
     reps: 3,
