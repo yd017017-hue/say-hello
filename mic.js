@@ -219,6 +219,11 @@ function peak(hist, t) {
 
 // ---------------- 음성 인식 ----------------
 function setupRecognition() {
+const dbg = (m) => { const p = document.getElementById("statusText"); p.textContent = m; };
+rec.onstart = () => dbg("① 인식 시작됨");
+rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
+rec.onspeechstart = () => dbg("③ 말소리 감지");
+rec.onspeechend = () => dbg("④ 말소리 끝");
   rec = new SR();
   rec.lang = "ko-KR";
   rec.continuous = true;
