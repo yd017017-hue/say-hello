@@ -311,6 +311,7 @@ function onHeard(alts) {
 
 // ---------------- 연습 진행 ----------------
 function startGreeting(i) {
+  clearTimeout(interimTimer); lastInterim = null; skipNextFinal = false;
   idx = i;
   const g = GREETINGS[i];
   cfg = { ...g, volume: Number(g.volume) || 0, smile: Number(g.smile) || 0 };
