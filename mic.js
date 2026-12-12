@@ -223,17 +223,21 @@ function peak(hist, t) {
 const DEBUG = true;
 let dbgEl = null;
 let dbgCount = 0;
+const dbgLog = [];
+let recStartAt = 0;
 function dbg(msg) {
   if (!DEBUG) return;
   if (!dbgEl) {
     dbgEl = document.createElement("p");
     dbgEl.id = "dbgLine";
-    dbgEl.style.cssText = "font-size:14px;color:#b45309;margin:6px 0;word-break:break-all;";
+    dbgEl.style.cssText = "font-size:14px;color:#b45309;margin:6px 0;white-space:pre-line;text-align:left;";
     const anchor = $("countText");
     anchor.parentNode.insertBefore(dbgEl, anchor.nextSibling);
   }
   dbgCount += 1;
-  dbgEl.textContent = `[진단 ${dbgCount}] ${msg}`;
+  dbgLog.push(`[${dbgCount}] ${msg}`);
+  if (dbgLog.length > 8) dbgLog.shift();   // 최근 8줄만 남김
+  dbgEl.textContent = dbgLog.join("\n");
 }
 
 function setupRecognition() {
@@ -243,8 +247,9 @@ function setupRecognition() {
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
-  rec.onstart = () => dbg("① 인식 시작됨");
+  rec.onstart = () => { recStartAt = performance.now(); dbg("① 인식 시작됨"); };
   rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
+  rec.onsoundstart = () => dbg("소리 감지(잡음 포함)");
   rec.onspeechstart = () => dbg("③ 말소리 감지");
   rec.onspeechend = () => dbg("④ 말소리 끝");
 
@@ -275,7 +280,7 @@ function setupRecognition() {
   };
 
   rec.onerror = (e) => {
-    dbg(`오류: ${e.error}`);
+    dbg(`오류: ${e.error} ${e.message || ""}`);
     if (e.error === "no-speech" || e.error === "aborted") return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       wantListen = false;
@@ -293,8 +298,10 @@ function setupRecognition() {
 
   // 조용하면 인식이 저절로 멈추므로 다시 켭니다
   rec.onend = () => {
-    dbg("인식 종료 → 다시 시작");
-    if (wantListen) setTimeout(startListening, 250);
+    const alive = Math.round(performance.now() - recStartAt);
+    dbg(`인식 종료 (켜져 있던 시간 ${alive}ms)`);
+    // 너무 빨리 꺼지면 무한 반복을 막기 위해 1.5초 쉬었다가 다시 켭니다
+    if (wantListen) setTimeout(startListening, alive < 1000 ? 1500 : 250);
   };
 }
 
