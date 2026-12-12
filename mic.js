@@ -1,4 +1,4 @@
-// mic.js · 마이크, 음성 인식, 카메라(미소), 화면 흐름 (손대지 않는 파일)
+// mic.js · 마이크, 음성 인식, 카메라(미소), 화면 흐름
 import { APP, GREETINGS } from "./greetings.js";
 import { GreetJudge } from "./judge.js";
 import { similarity } from "./match.js";
@@ -14,6 +14,7 @@ const MSG_MS = 1500;            // 성공·다시 문구를 보여 주는 시간
 const LOCK_MS = 1200;           // 판정 후 이 시간 동안은 다음 말을 세지 않음 (메아리 방지)
 const WINDOW_MS = 3000;         // 말을 마친 시점에서 이만큼 앞까지의 가장 큰 미소·목소리를 봄
 const FACE_GRACE_MS = 500;      // 얼굴이 0.5초 넘게 안 보이면 안내 문구
+const FINALIZE_MS = 1300;       // 중간 결과가 이 시간 동안 안 바뀌면 말을 마친 것으로 봄
 
 const $ = (id) => document.getElementById(id);
 const showError = (msg) => window.__showError(msg);
@@ -73,7 +74,7 @@ const results = [];
 let interimTimer = null;
 let lastInterim = null;
 let skipNextFinal = false;
-const FINALIZE_MS = 1300;   // 중간 결과가 이 시간 동안 안 바뀌면 말을 마친 것으로 봄
+
 // ---------------- 시작 ----------------
 async function start() {
   $("startBtn").disabled = true;
@@ -218,31 +219,23 @@ function peak(hist, t) {
 }
 
 // ---------------- 음성 인식 ----------------
-function setupRecognition() {
-const dbg = (m) => { const p = document.getElementById("statusText"); p.textContent = m; };
-rec.onstart = () => dbg("① 인식 시작됨");
-rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
-rec.onspeechstart = () => dbg("③ 말소리 감지");
-rec.onspeechend = () => dbg("④ 말소리 끝");
-  rec = new SR();
-  rec.lang = "ko-KR";
-  function setupRecognition() {
-  rec = new SR();
-  rec.lang = "ko-KR";
-  rec.continuous = true;
-  rec.interimResults = true;
-  rec.maxAlternatives = 3;
+// 진단용 한 줄 (문제 해결 후 DEBUG를 false로 바꾸면 사라집니다)
+const DEBUG = true;
+let dbgEl = null;
+let dbgCount = 0;
+function dbg(msg) {
+  if (!DEBUG) return;
+  if (!dbgEl) {
+    dbgEl = document.createElement("p");
+    dbgEl.id = "dbgLine";
+    dbgEl.style.cssText = "font-size:14px;color:#b45309;margin:6px 0;word-break:break-all;";
+    const anchor = $("countText");
+    anchor.parentNode.insertBefore(dbgEl, anchor.nextSibling);
+  }
+  dbgCount += 1;
+  dbgEl.textContent = `[진단 ${dbgCount}] ${msg}`;
+}
 
-  // ↓ 디버그 코드는 여기 (rec가 만들어진 다음)
-  const dbg = (m) => { document.getElementById("statusText").textContent = m; };
-  rec.onstart = () => dbg("① 인식 시작됨");
-  rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
-  rec.onspeechstart = () => dbg("③ 말소리 감지");
-  rec.onspeechend = () => dbg("④ 말소리 끝");
-
-  rec.onresult = (e) => {
-   document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
 function setupRecognition() {
   rec = new SR();
   rec.lang = "ko-KR";
@@ -250,21 +243,20 @@ function setupRecognition() {
   rec.interimResults = true;
   rec.maxAlternatives = 3;
 
-  const dbg = (m) => { document.getElementById("statusText").textContent = m; };
   rec.onstart = () => dbg("① 인식 시작됨");
   rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
   rec.onspeechstart = () => dbg("③ 말소리 감지");
   rec.onspeechend = () => dbg("④ 말소리 끝");
 
   rec.onresult = (e) => {
-    document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i];
       const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
+      dbg(`⑤ 결과 도착 (${r.isFinal ? "최종" : "중간"}) "${alts[0]}" · phase=${phase}`);
       if (r.isFinal) {
         clearTimeout(interimTimer);
         lastInterim = null;
-        if (skipNextFinal) { skipNextFinal = false; continue; }
+        if (skipNextFinal) { skipNextFinal = false; continue; }  // 이미 판정한 말
         onHeard(alts);
       } else if (phase === "active") {
         skipNextFinal = false;
@@ -283,28 +275,7 @@ function setupRecognition() {
   };
 
   rec.onerror = (e) => {
-    if (e.error === "no-speech" || e.error === "aborted") return;
-    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-      wantListen = false;
-      showError("음성 인식 권한이 거부됐어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용한 뒤 새로고침하세요.");
-    } else if (e.error === "audio-capture" && volOK) {
-      closeMic();
-      showError("이 기기에서는 목소리 크기를 함께 잴 수 없어 크기 판정을 껐어요.");
-    } else if (e.error === "network") {
-      showError("음성 인식에 인터넷이 필요해요. 와이파이를 확인하세요.");
-    } else {
-      showError(`음성 인식 오류: ${e.error}`);
-    }
-  };
-
-  rec.onend = () => {
-    if (wantListen) setTimeout(startListening, 250);
-  };
-}
-    }
-  };
-
-  rec.onerror = (e) => {
+    dbg(`오류: ${e.error}`);
     if (e.error === "no-speech" || e.error === "aborted") return;
     if (e.error === "not-allowed" || e.error === "service-not-allowed") {
       wantListen = false;
@@ -322,6 +293,7 @@ function setupRecognition() {
 
   // 조용하면 인식이 저절로 멈추므로 다시 켭니다
   rec.onend = () => {
+    dbg("인식 종료 → 다시 시작");
     if (wantListen) setTimeout(startListening, 250);
   };
 }
@@ -333,6 +305,7 @@ function startListening() {
 
 function stopListening() {
   wantListen = false;
+  clearTimeout(interimTimer);
   try { rec && rec.stop(); } catch (_) { /* 무시 */ }
 }
 
@@ -365,7 +338,9 @@ function onHeard(alts) {
 
 // ---------------- 연습 진행 ----------------
 function startGreeting(i) {
-  clearTimeout(interimTimer); lastInterim = null; skipNextFinal = false;
+  clearTimeout(interimTimer);
+  lastInterim = null;
+  skipNextFinal = false;
   idx = i;
   const g = GREETINGS[i];
   cfg = { ...g, volume: Number(g.volume) || 0, smile: Number(g.smile) || 0 };
