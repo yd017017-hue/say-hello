@@ -243,7 +243,64 @@ rec.onspeechend = () => dbg("④ 말소리 끝");
   rec.onresult = (e) => {
    document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      ...기존 내용 그대로...
+function setupRecognition() {
+  rec = new SR();
+  rec.lang = "ko-KR";
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;
+
+  const dbg = (m) => { document.getElementById("statusText").textContent = m; };
+  rec.onstart = () => dbg("① 인식 시작됨");
+  rec.onaudiostart = () => dbg("② 마이크 오디오 수신");
+  rec.onspeechstart = () => dbg("③ 말소리 감지");
+  rec.onspeechend = () => dbg("④ 말소리 끝");
+
+  rec.onresult = (e) => {
+    document.getElementById("statusText").textContent = "⑤ 결과 도착 (phase=" + phase + ")";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
+      if (r.isFinal) {
+        clearTimeout(interimTimer);
+        lastInterim = null;
+        if (skipNextFinal) { skipNextFinal = false; continue; }
+        onHeard(alts);
+      } else if (phase === "active") {
+        skipNextFinal = false;
+        showHeard(alts[0], similarity(alts[0], cfg.phrase), null, null, true);
+        lastInterim = alts;
+        clearTimeout(interimTimer);
+        interimTimer = setTimeout(() => {
+          if (!lastInterim) return;
+          const a = lastInterim;
+          lastInterim = null;
+          skipNextFinal = true;
+          onHeard(a);
+        }, FINALIZE_MS);
+      }
+    }
+  };
+
+  rec.onerror = (e) => {
+    if (e.error === "no-speech" || e.error === "aborted") return;
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      wantListen = false;
+      showError("음성 인식 권한이 거부됐어요. 주소창 옆 자물쇠 아이콘에서 마이크를 허용한 뒤 새로고침하세요.");
+    } else if (e.error === "audio-capture" && volOK) {
+      closeMic();
+      showError("이 기기에서는 목소리 크기를 함께 잴 수 없어 크기 판정을 껐어요.");
+    } else if (e.error === "network") {
+      showError("음성 인식에 인터넷이 필요해요. 와이파이를 확인하세요.");
+    } else {
+      showError(`음성 인식 오류: ${e.error}`);
+    }
+  };
+
+  rec.onend = () => {
+    if (wantListen) setTimeout(startListening, 250);
+  };
+}
     }
   };
 
