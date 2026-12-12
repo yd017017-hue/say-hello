@@ -226,13 +226,29 @@ function setupRecognition() {
   rec.maxAlternatives = 3;
 
   rec.onresult = (e) => {
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i];
-      const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
-      if (r.isFinal) onHeard(alts);
-      else if (phase === "active") showHeard(alts[0], similarity(alts[0], cfg.phrase), null, null, true);
+  for (let i = e.resultIndex; i < e.results.length; i++) {
+    const r = e.results[i];
+    const alts = Array.from({ length: r.length }, (_, k) => r[k].transcript);
+    if (r.isFinal) {
+      clearTimeout(interimTimer);
+      lastInterim = null;
+      if (skipNextFinal) { skipNextFinal = false; continue; }  // 이미 판정한 말
+      onHeard(alts);
+    } else if (phase === "active") {
+      skipNextFinal = false;
+      showHeard(alts[0], similarity(alts[0], cfg.phrase), null, null, true);
+      lastInterim = alts;
+      clearTimeout(interimTimer);
+      interimTimer = setTimeout(() => {
+        if (!lastInterim) return;
+        const a = lastInterim;
+        lastInterim = null;
+        skipNextFinal = true;
+        onHeard(a);
+      }, FINALIZE_MS);
     }
-  };
+  }
+};
 
   rec.onerror = (e) => {
     if (e.error === "no-speech" || e.error === "aborted") return;
